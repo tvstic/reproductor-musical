@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi Música</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
+.app{max-width:1050px;margin:auto;padding:22px}
+h1{margin:0 0 5px}.sub{color:#aaa;margin:0 0 18px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap}
+button,label{background:#292929;color:#fff;border:0;border-radius:10px;padding:11px 14px;cursor:pointer;font-size:14px}
+.primary{background:#673de6}button:hover,label:hover{background:#3a3a3a}
+input[type=file]{display:none}
+.search{margin:15px 0}.search input{width:100%;padding:13px;border-radius:10px;border:1px solid #333;background:#1b1b1b;color:#fff;font-size:15px}
+.layout{display:grid;grid-template-columns:1fr 310px;gap:14px}
+.box{background:#1a1a1a;border-radius:14px;overflow:hidden}
+.head{padding:13px 15px;font-weight:bold;border-bottom:1px solid #292929}
+.song{display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid #292929}
+.song:last-child{border:0}.song input{width:18px;height:18px}.cover{width:52px;height:52px;border-radius:7px;object-fit:cover;background:#333;flex:0 0 52px}.artistWin{display:none;position:fixed;right:22px;bottom:22px;width:290px;background:#1b1b1b;border:1px solid #333;border-radius:16px;padding:14px;box-shadow:0 12px 40px #000b;z-index:20}.artistWin.show{display:block}.artistWin img{width:100%;height:210px;object-fit:cover;border-radius:12px;background:#333}.artistName{font-size:18px;font-weight:bold;margin-top:10px}.artistSub{font-size:12px;color:#aaa;margin-top:4px}
+.info{min-width:0;flex:1;cursor:pointer}.title{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.meta{font-size:12px;color:#999;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{padding:35px;text-align:center;color:#888}.small{padding:20px}
+#results{height:730px;overflow-y:auto;overflow-x:hidden}
+#results::-webkit-scrollbar,.selected::-webkit-scrollbar{width:10px}
+#results::-webkit-scrollbar-track,.selected::-webkit-scrollbar-track{background:#111}
+#results::-webkit-scrollbar-thumb,.selected::-webkit-scrollbar-thumb{background:#444;border-radius:8px}
+#results::-webkit-scrollbar-thumb:hover,.selected::-webkit-scrollbar-thumb:hover{background:#666}
+.selected{height:520px;overflow-y:auto;overflow-x:hidden}.sel{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #292929}.selname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.x{padding:5px 8px;font-size:12px}
+.stats{color:#999;font-size:13px;margin:10px 0}.player{margin-top:14px;background:#1a1a1a;padding:14px;border-radius:14px}.now{font-weight:bold;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}audio{width:100%}
+@media(max-width:760px){.layout{grid-template-columns:1fr}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.7/jsmediatags.min.js"></script>
+</head>
+<body>
+<div class="app">
+<h1>🎵 Mi Música</h1>
+<p class="sub">Carga carpetas de música. Puedes conservar tus temas seleccionados aunque limpies la pantalla.</p>
+
+<div class="toolbar">
+<button id="openFolder" class="primary">📁 Cargar carpeta</button>
+<input id="folderInput" type="file" webkitdirectory directory multiple accept=".mp3,audio/*">
+<button id="selectVisible">☑ Seleccionar visibles</button>
+<button id="clearVisible">☐ Quitar selección</button>
+<button id="clearLibrary">🧹 Limpiar pantalla</button>
+<button id="exportSelected">📂 Enviar a carpeta</button>
+</div>
+
+<div class="search"><input id="search" placeholder="🔎 Buscar canción, artista o álbum..."></div>
+<div id="stats" class="stats">Ninguna carpeta cargada.</div>
+
+<div class="layout">
+<section class="box">
+<div class="head">🎵 Biblioteca</div>
+<div id="results"><div class="empty">Pulsa “Cargar carpeta” para comenzar.</div></div>
+</section>
+
+<aside class="box">
+<div class="head">📌 Temas seleccionados <span id="count">(0)</span></div>
+<div id="selected" class="selected"><div class="empty small">Aquí aparecerán los temas que marques.</div></div>
+</aside>
+</div>
+
+<div class="player">
+<div id="now" class="now">Ninguna canción reproduciéndose</div>
+<audio id="audio" controls></audio>
+</div>
+<div id="artistWin" class="artistWin"><button id="closeArtist" style="float:right;padding:5px 8px">✕</button><img id="artistImage" src="" alt="Artista o grupo"><div id="artistName" class="artistName"></div><div id="artistSub" class="artistSub"></div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const folderInput=$('folderInput'), results=$('results'), selectedBox=$('selected');
+const search=$('search'), stats=$('stats'), audio=$('audio'), now=$('now');
+let library=[], selectedSongs=[], loadToken=0;
+
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
+function cover(){return 'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#333"/><text x="50" y="62" text-anchor="middle" font-size="44" fill="white">♪</text></svg>')}
+function size(n){return n<1048576?(n/1024).toFixed(0)+' KB':(n/1048576).toFixed(1)+' MB'}
+function isMusic(f){return /\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name)||String(f.type).startsWith('audio/')}
+function isImage(f){return /\.(jpg|jpeg|png|webp|gif)$/i.test(f.name)||String(f.type).startsWith('image/')}
+function metaFromName(name){
+ let title=name.replace(/\.[^.]+$/,'');
+ let artist='Artista desconocido', album='Álbum desconocido';
+ if(title.includes(' - ')){const p=title.split(' - ');artist=p.shift().trim();title=p.join(' - ').trim()}
+ return {title,artist,album};
+}
+function localImageFor(file, imageFiles){
+ if(!imageFiles || !imageFiles.length) return null;
+ const base=file.name.replace(/\.[^.]+$/,'').toLowerCase();
+ const names=imageFiles.map(x=>({x, n:x.name.replace(/\.[^.]+$/,'').toLowerCase()}));
+ const preferred=names.find(o=>['cover','folder','front','album','back'].includes(o.n));
+ if(preferred) return URL.createObjectURL(preferred.x);
+ const same=names.find(o=>o.n===base);
+ return same ? URL.createObjectURL(same.x) : null;
+}
+async function readTags(file){
+ return new Promise(resolve=>{
+  if(!window.jsmediatags || !/\.mp3$/i.test(file.name)) return resolve(null);
+  try{jsmediatags.read(file,{onSuccess:t=>resolve(t.tags||{}),onError:()=>resolve(null)});}catch(e){resolve(null)}
+ });
+}
+function norm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function similarity(a,b){const A=norm(a),B=norm(b);if(!A||!B)return 0;if(A===B)return 1;if(A.includes(B)||B.includes(A))return 0.88;const aa=new Set(A.split(' ')),bb=new Set(B.split(' '));let hit=0;aa.forEach(x=>{if(bb.has(x))hit++});return hit/Math.max(aa.size,bb.size)}
+async function searchSongOnline(title,artist='',album=''){
+ const queries=[];
+ if(artist && !/desconocido/i.test(artist)) queries.push(title+' '+artist);
+ queries.push(title);
+ for(const q of queries){
+  try{
+   const r=await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(q)+'&entity=song&limit=10&country=US');
+   if(!r.ok) continue;
+   const j=await r.json(); const arr=Array.isArray(j.results)?j.results:[];
+   if(!arr.length) continue;
+   let best=null,bestScore=-1;
+   for(const x of arr){
+    let score=similarity(title,x.trackName)*0.65+similarity(album,x.collectionName)*0.15+similarity(artist,x.artistName)*0.20;
+    if(!artist || /desconocido/i.test(artist)) score=similarity(title,x.trackName)*0.80+similarity(album,x.collectionName)*0.20;
+    if(score>bestScore){bestScore=score;best=x}
+   }
+   if(best && similarity(title,best.trackName)>=0.45) return best;
+  }catch(e){}
+ }
+ return null;
+}
+async function artistOnlineImage(artist){
+ const a=String(artist||'').trim();
+ if(!a || /desconocido/i.test(a)) return null;
+ try{
+  const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(a),{headers:{'Accept':'application/json'}});
+  if(r.ok){const j=await r.json();if(j.thumbnail&&j.thumbnail.source)return j.thumbnail.source;}
+ }catch(e){}
+ try{
+  const r=await fetch('https://itunes.apple.com/search?term='+encodeURIComponent(a)+'&entity=musicArtist&limit=5&country=US');
+  if(r.ok){const j=await r.json();const hit=j.results?.find(x=>similarity(a,x.artistName)>=0.65)||j.results?.[0];const u=hit?.artworkUrl100;if(u)return u.replace(/\d+x\d+/, '600x600');}
+ }catch(e){}
+ return null;
+}
+async function enrichSong(s){
+ const tags=await readTags(s.file);
+ if(tags){
+  if(tags.title)s.title=tags.title;
+  if(tags.artist)s.artist=tags.artist;
+  if(tags.album)s.album=tags.album;
+  if(tags.picture&&tags.picture.data){const b=new Blob([new Uint8Array(tags.picture.data)],{type:tags.picture.format||'image/jpeg'});s.coverUrl=URL.createObjectURL(b);}
+ }
+ if(!s.coverUrl)s.coverUrl=localImageFor(s.file,s.imageFiles);
+ // Si el artista no está en las etiquetas, usamos el TÍTULO como clave principal.
+ // La API devuelve el artista real asociado a esa canción y su portada.
+ const online=await searchSongOnline(s.title,s.artist,s.album);
+ if(online){
+  if((!s.artist||/desconocido/i.test(s.artist)) && online.artistName)s.artist=online.artistName;
+  if((!s.album||/desconocido/i.test(s.album)) && online.collectionName)s.album=online.collectionName;
+  if(!s.coverUrl && online.artworkUrl100)s.coverUrl=online.artworkUrl100.replace(/100x100/,'600x600');
+  s.onlineArtist=online.artistName||s.artist;
+ }
+ // La imagen grande intenta ser del cantante/grupo, no solo de la portada.
+ if(s.artist && !/desconocido/i.test(s.artist))s.artistImage=await artistOnlineImage(s.artist);
+ if(!s.coverUrl && online?.artworkUrl100)s.coverUrl=online.artworkUrl100.replace(/100x100/,'600x600');
+ render();
+}
+function addFiles(items,imageFiles=[]){
+ const music=Array.from(items).filter(x=>x && x.file && x.file.size>0 && isMusic(x.file));
+ let added=0;
+ for(const item of music){const file=item.file;if(library.some(x=>x.name===file.name&&x.size===file.size))continue;const m=metaFromName(file.name);const key=file.name+'|'+file.size;const wasSelected=selectedSongs.some(x=>x.key===key);const s={file,name:file.name,size:file.size,title:m.title,artist:m.artist,album:m.album,key,selected:wasSelected,imageFiles:item.imageFiles||imageFiles,coverUrl:null,artistImage:null};library.push(s);added++;enrichSong(s)}
+ stats.textContent=`${library.length} canciones cargadas (${added} nuevas).`;render();
+}
+function visible(){const q=search.value.trim().toLowerCase();return library.filter(s=>!q||(s.title+' '+s.artist+' '+s.album+' '+s.name).toLowerCase().includes(q))}
+function render(){
+ const list=visible();stats.textContent=`${library.length} canciones en la biblioteca · ${list.length} visibles · ${library.filter(s=>s.selected).length} seleccionadas`;
+ if(!list.length){results.innerHTML='<div class="empty">'+(library.length?'No hay coincidencias.':'No se encontraron archivos de música.')+'</div>'}else{results.innerHTML='';list.forEach(s=>{const row=document.createElement('div');row.className='song';row.innerHTML=`<input type="checkbox" ${s.selected?'checked':''}><img class="cover" src="${s.coverUrl||cover()}" alt="Portada"><div class="info"><div class="title">${esc(s.title)}</div><div class="meta">${esc(s.artist)} · ${esc(s.album)} · ${esc(s.name)} · ${size(s.size)}</div></div>`;row.querySelector('input').onchange=e=>{s.selected=e.target.checked;if(s.selected&&!selectedSongs.some(x=>x.key===s.key))selectedSongs.push(s);if(!s.selected)selectedSongs=selectedSongs.filter(x=>x.key!==s.key);render()};row.querySelector('.info').onclick=()=>play(s);row.querySelector('.cover').onclick=()=>showArtist(s);results.appendChild(row)})}
+ renderSelected();
+}
+function renderSelected(){
+ $('count').textContent=`(${selectedSongs.length})`;if(!selectedSongs.length){selectedBox.innerHTML='<div class="empty small">Aquí aparecerán los temas que marques.</div>';return}selectedBox.innerHTML='';selectedSongs.forEach(s=>{const r=document.createElement('div');r.className='sel';r.innerHTML=`<img class="cover" style="width:38px;height:38px;flex-basis:38px" src="${s.coverUrl||cover()}"><div class="selname">${esc(s.title)}<br><span style="color:#888;font-size:12px">${esc(s.artist)}</span></div><button class="x">✕</button>`;r.querySelector('.x').onclick=()=>{selectedSongs=selectedSongs.filter(x=>x.key!==s.key);const live=library.find(x=>x.key===s.key);if(live)live.selected=false;render()};r.querySelector('.cover').onclick=()=>showArtist(s);selectedBox.appendChild(r)})
+}
+function showArtist(s){const url=s.artistImage||s.coverUrl||cover();$('artistImage').src=url;$('artistName').textContent=s.artist||'Artista desconocido';$('artistSub').textContent=(s.album&&s.album!=='Álbum desconocido'?s.album+' · ':'')+s.title;$('artistWin').classList.add('show')}
+$('closeArtist').onclick=()=>$('artistWin').classList.remove('show');
+function play(s){if(audio.src)URL.revokeObjectURL(audio.src);audio.src=URL.createObjectURL(s.file);now.textContent=s.title+' — '+s.artist;showArtist(s);audio.play().catch(()=>{})}
+
+$('openFolder').onclick=async()=>{
+ const token=++loadToken;
+ stats.textContent='Selecciona una carpeta...';
+
+ // Preferred native folder picker.
+ if(window.showDirectoryPicker){
+  try{
+   const dir=await window.showDirectoryPicker({mode:'read'});
+   const files=[]; const allImages=[];
+   async function walk(d){
+    for await(const entry of d.values()){
+     if(entry.kind==='file'){const f=await entry.getFile();if(isImage(f)) allImages.push(f);else if(isMusic(f)) files.push({file:f});}
+     else if(entry.kind==='directory') await walk(entry);
+    }
+   }
+   await walk(dir);
+   files.forEach(x=>x.imageFiles=allImages);
+   if(token!==loadToken)return;
+   if(!files.length){stats.textContent='No encontré MP3 en esa carpeta ni en sus subcarpetas.';return}
+   stats.textContent=`Encontrados ${files.length} archivos de música.`;
+   addFiles(files);
+   return;
+  }catch(e){
+   if(e.name==='AbortError'){stats.textContent='Selección cancelada.';return}
+   console.warn(e);
+  }
+ }
+ // Fallback: browser folder input.
+ folderInput.click();
+};
+
+folderInput.onchange=e=>{
+ const all=Array.from(e.target.files||[]);
+ e.target.value='';
+ if(!all.length){stats.textContent='No se seleccionaron archivos.';return}
+ const imgs=all.filter(isImage);
+ const items=all.filter(isMusic).map(file=>({file,imageFiles:imgs}));
+ addFiles(items);
+};
+
+search.oninput=render;
+$('selectVisible').onclick=()=>{visible().forEach(s=>{s.selected=true;if(!selectedSongs.some(x=>x.key===s.key))selectedSongs.push(s)});render()};
+$('clearVisible').onclick=()=>{const v=visible();v.forEach(s=>s.selected=false);selectedSongs=selectedSongs.filter(x=>!v.some(s=>s.key===x.key));render()};
+$('clearLibrary').onclick=()=>{
+ library=[];
+ search.value='';
+ audio.pause();
+ audio.removeAttribute('src');
+ audio.load();
+ now.textContent='Ninguna canción reproduciéndose';
+ render();
+};
+
+$('exportSelected').onclick=async()=>{
+ const arr=selectedSongs;
+ if(!arr.length){alert('Primero selecciona canciones.');return}
+ if(!window.showDirectoryPicker){alert('Para copiar a una carpeta directamente, usa Chrome o Edge reciente.');return}
+ try{
+  const dir=await window.showDirectoryPicker({mode:'readwrite'});
+  for(const s of arr){
+   const h=await dir.getFileHandle(s.name,{create:true});
+   const w=await h.createWritable();
+   await w.write(await s.file.arrayBuffer());
+   await w.close();
+  }
+  alert('Listo. Se copiaron '+arr.length+' canciones.');
+ }catch(e){if(e.name!=='AbortError')alert('No se pudo copiar la música.')}
+};
+render();
+</script>
+</body>
+</html>
