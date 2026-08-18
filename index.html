@@ -27,19 +27,180 @@ input[type=file]{display:none}
 #results::-webkit-scrollbar-thumb,.selected::-webkit-scrollbar-thumb{background:#444;border-radius:8px}
 #results::-webkit-scrollbar-thumb:hover,.selected::-webkit-scrollbar-thumb:hover{background:#666}
 .selected{height:520px;overflow-y:auto;overflow-x:hidden}.sel{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #292929}.selname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.x{padding:5px 8px;font-size:12px}
-.stats{color:#999;font-size:13px;margin:10px 0}.player{margin-top:14px;background:#1a1a1a;padding:14px;border-radius:14px}.now{font-weight:bold;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}audio{width:100%}
+.stats{color:#999;font-size:13px;margin:10px 0}
+.folderBrowser{display:none;margin:0 0 14px;background:#1a1a1a;border-radius:14px;overflow:hidden;border:1px solid #292929}.folderBrowser.show{display:block}.folderHead{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #292929}.folderHead strong{flex:1}.folderList,.folderSongs{max-height:430px;overflow:auto}.folderItem{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid #292929}.folderItem:last-child{border-bottom:0}.folderItem .folderInfo{flex:1;min-width:0}.folderName{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.folderMeta{font-size:12px;color:#888;margin-top:4px}.folderActions{display:flex;gap:6px;flex-wrap:wrap}.folderSong{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid #292929}.folderSong input{width:18px;height:18px}.folderSongInfo{flex:1;min-width:0}.folderSongTitle{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.folderSongMeta{font-size:12px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghost{background:#333}.danger{background:#542b2b}.folderEmpty{padding:25px;text-align:center;color:#888}.player{margin-top:14px;background:#1a1a1a;padding:14px;border-radius:14px}.now{font-weight:bold;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}audio{width:100%}
 @media(max-width:760px){.layout{grid-template-columns:1fr}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.7/jsmediatags.min.js"></script>
+
+<style id="custom-background-style">
+  :root {
+    --app-bg-image: none;
+    --app-bg-overlay: rgba(0,0,0,.35);
+  }
+
+  body {
+    position: relative;
+    background-color: #111;
+    background-image: var(--app-bg-image);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--app-bg-overlay);
+    backdrop-filter: blur(0px);
+  }
+
+  #backgroundControls {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 9999;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  #backgroundControls button {
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 12px;
+    cursor: pointer;
+    color: #fff;
+    background: rgba(20,20,20,.78);
+    box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    font-size: 14px;
+  }
+
+  #backgroundControls button:hover {
+    background: rgba(45,45,45,.9);
+  }
+
+  #backgroundFileInput {
+    display: none;
+  }
+
+  .app-panel, .panel, .container, main, section {
+    /* Conserva los estilos existentes; solo mejora la legibilidad sobre fondos. */
+  }
+</style>
+
+
+<style id="library-search-player-top-style">
+  #librarySearchBox {
+    width: min(900px, calc(100% - 30px));
+    margin: 12px auto 10px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    position: relative;
+    z-index: 1000;
+  }
+  #librarySearchInput {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(15,15,15,.78);
+    color: #fff;
+    outline: none;
+    font-size: 15px;
+    box-sizing: border-box;
+    backdrop-filter: blur(8px);
+  }
+  #librarySearchInput::placeholder { color: rgba(255,255,255,.65); }
+  #librarySearchClear {
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 13px;
+    cursor: pointer;
+    color: #fff;
+    background: rgba(20,20,20,.78);
+  }
+  #librarySearchInfo {
+    width: min(900px, calc(100% - 30px));
+    margin: 0 auto 8px;
+    color: rgba(255,255,255,.78);
+    font-size: 13px;
+    position: relative;
+    z-index: 1000;
+  }
+
+  /* Mantener el reproductor visible arriba mientras se navega por la biblioteca. */
+  #playerTopDock {
+    position: sticky;
+    top: 0;
+    z-index: 2000;
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(12,12,12,.82);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+
+  .library-search-hidden {
+    display: none !important;
+  }
+</style>
+
+
+<style id="visual-upgrade">
+:root{--accent:#7c4dff;--accent2:#b66cff;--glass:rgba(25,25,30,.82)}
+body{background-color:#08090d;letter-spacing:.05px}
+body::before{background:linear-gradient(180deg,rgba(5,5,10,.35),rgba(5,5,10,.72));backdrop-filter:blur(3px)}
+.app{max-width:1180px;padding:30px 22px 100px}
+.brandHeader{display:flex;align-items:center;gap:15px;margin:18px 0 10px}
+.brandLogo{width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:36px;font-weight:900;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 12px 30px rgba(124,77,255,.3)}
+.brandHeader h1{font-size:30px;line-height:1;margin:0 0 6px}.brandHeader .sub{margin:0;color:#a9a9b5}.brandBadge{margin-left:auto;padding:8px 12px;border:1px solid rgba(255,255,255,.12);border-radius:999px;color:#cfc8ff;background:rgba(124,77,255,.12);font-size:11px;font-weight:700;letter-spacing:1px}
+.quickHint{padding:11px 14px;margin:0 0 16px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.045);color:#aaa;font-size:13px}
+.toolbar{padding:12px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(20,20,25,.68);box-shadow:0 10px 30px rgba(0,0,0,.15)}
+button,label{transition:transform .15s ease,background .15s ease,box-shadow .15s ease}.toolbar button:hover,.toolbar label:hover{transform:translateY(-1px)}
+.primary{background:linear-gradient(135deg,#7047ee,#8d5cff);box-shadow:0 7px 18px rgba(112,71,238,.22)}
+.search{margin:14px 0}.search input{background:rgba(20,20,25,.82);border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.layout{gap:18px}.box,.folderBrowser,.player{background:var(--glass);border:1px solid rgba(255,255,255,.08);box-shadow:0 16px 45px rgba(0,0,0,.22)}
+.head{background:rgba(255,255,255,.025);padding:15px 16px}.song{padding:11px 14px;transition:background .15s ease}.song:hover{background:rgba(124,77,255,.07)}
+.cover{border-radius:10px;box-shadow:0 5px 15px rgba(0,0,0,.28)}
+.player{position:sticky;bottom:12px;z-index:1500;margin-top:18px;padding:15px 17px;background:rgba(18,18,23,.91);backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.now{font-size:15px}.player audio{height:42px}
+#librarySearchBox{width:min(1180px,calc(100% - 30px));margin:10px auto 6px}.stats{padding-left:3px}
+#backgroundControls{top:12px;right:12px;opacity:.92}#backgroundControls button{border:1px solid rgba(255,255,255,.08)}
+.artistWin{border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(14px)}
+@media(max-width:760px){.app{padding:18px 12px 90px}.brandHeader{margin-top:20px}.brandLogo{width:52px;height:52px;font-size:30px}.brandHeader h1{font-size:25px}.brandBadge{display:none}.layout{grid-template-columns:1fr}.selected{height:360px}#results{height:600px}.toolbar button{flex:1 1 auto}}
+</style>
+
 </head>
 <body>
+
+<div id="librarySearchBox" aria-label="Buscar en la biblioteca">
+  <input id="librarySearchInput" type="search"
+         placeholder="🔎 Buscar tema musical, artista o grupo..."
+         autocomplete="off">
+  <button id="librarySearchClear" type="button">Limpiar</button>
+</div>
+<div id="librarySearchInfo"></div>
+
+
 <div class="app">
-<h1>🎵 Mi Música</h1>
-<p class="sub">Carga carpetas de música. Puedes conservar tus temas seleccionados aunque limpies la pantalla.</p>
+<header class="brandHeader">
+  <div class="brandLogo">♫</div>
+  <div><h1>Mi Música</h1><p class="sub">Tu biblioteca musical, simple y elegante.</p></div>
+  <div class="brandBadge">🎧 PLAYER</div>
+</header>
+<div class="quickHint">💡 <b>Consejo:</b> carga varias carpetas, selecciona tus temas y conserva tu lista aunque limpies la biblioteca.</div>
 
 <div class="toolbar">
 <button id="openFolder" class="primary">📁 Cargar carpeta</button>
 <input id="folderInput" type="file" webkitdirectory directory multiple accept=".mp3,audio/*">
+<button id="copyFolder">📁 Copiar carpeta</button>
 <button id="selectVisible">☑ Seleccionar visibles</button>
 <button id="clearVisible">☐ Quitar selección</button>
 <button id="clearLibrary">🧹 Limpiar pantalla</button>
@@ -48,6 +209,16 @@ input[type=file]{display:none}
 
 <div class="search"><input id="search" placeholder="🔎 Buscar canción, artista o álbum..."></div>
 <div id="stats" class="stats">Ninguna carpeta cargada.</div>
+
+<div id="folderBrowser" class="folderBrowser">
+  <div class="folderHead">
+    <button id="folderBack" class="ghost">← Volver</button>
+    <strong id="folderTitle">📁 Mis carpetas</strong>
+    <button id="addMoreFolders" class="primary">＋ Añadir carpeta</button>
+  </div>
+  <div id="folderList" class="folderList"></div>
+  <div id="folderSongs" class="folderSongs" style="display:none"></div>
+</div>
 
 <div class="layout">
 <section class="box">
@@ -163,7 +334,7 @@ async function enrichSong(s){
 function addFiles(items,imageFiles=[]){
  const music=Array.from(items).filter(x=>x && x.file && x.file.size>0 && isMusic(x.file));
  let added=0;
- for(const item of music){const file=item.file;if(library.some(x=>x.name===file.name&&x.size===file.size))continue;const m=metaFromName(file.name);const key=file.name+'|'+file.size;const wasSelected=selectedSongs.some(x=>x.key===key);const s={file,name:file.name,size:file.size,title:m.title,artist:m.artist,album:m.album,key,selected:wasSelected,imageFiles:item.imageFiles||imageFiles,coverUrl:null,artistImage:null};library.push(s);added++;enrichSong(s)}
+ for(const item of music){const file=item.file;const key=item.key||file.name+'|'+file.size;if(library.some(x=>x.key===key))continue;const m=metaFromName(file.name);const wasSelected=selectedSongs.some(x=>x.key===key);const s={file,name:file.name,size:file.size,title:m.title,artist:m.artist,album:m.album,key,selected:wasSelected,imageFiles:item.imageFiles||imageFiles,coverUrl:null,artistImage:null};library.push(s);added++;enrichSong(s)}
  stats.textContent=`${library.length} canciones cargadas (${added} nuevas).`;render();
 }
 function visible(){const q=search.value.trim().toLowerCase();return library.filter(s=>!q||(s.title+' '+s.artist+' '+s.album+' '+s.name).toLowerCase().includes(q))}
@@ -178,6 +349,105 @@ function renderSelected(){
 function showArtist(s){const url=s.artistImage||s.coverUrl||cover();$('artistImage').src=url;$('artistName').textContent=s.artist||'Artista desconocido';$('artistSub').textContent=(s.album&&s.album!=='Álbum desconocido'?s.album+' · ':'')+s.title;$('artistWin').classList.add('show')}
 $('closeArtist').onclick=()=>$('artistWin').classList.remove('show');
 function play(s){if(audio.src)URL.revokeObjectURL(audio.src);audio.src=URL.createObjectURL(s.file);now.textContent=s.title+' — '+s.artist;showArtist(s);audio.play().catch(()=>{})}
+
+async function scanDirectory(dir){
+ const files=[];
+ const folderMap=new Map();
+ async function walk(d,path='',rootName=dir.name){
+  let count=0;
+  for await(const entry of d.values()){
+   if(entry.kind==='file'){
+    const f=await entry.getFile();
+    if(isMusic(f)){files.push({entry,path:path+f.name,file:f,folderPath:path,isImage:false});count++}
+    else if(isImage(f)){files.push({entry,path:path+f.name,file:f,folderPath:path,isImage:true})}
+   }else if(entry.kind==='directory'){
+    const childCount=await walk(entry,path+entry.name+'/',rootName);
+    if(childCount) folderMap.set(path+entry.name,childCount);
+   }
+  }
+  return count;
+ }
+ const musicCount=await walk(dir);
+ return {files,musicCount,folderMap};
+}
+
+// Navegador de carpetas: permite añadir varias carpetas, entrar en una para ver
+// sus canciones, volver a la lista y enviar una carpeta completa a seleccionados.
+let importedFolders=[];
+let currentFolderId=null;
+function folderSongs(folder){return folder.files.filter(x=>isMusic(x.file));}
+function addFolderToLibrary(folder){
+ const images=folder.files.filter(x=>isImage(x.file)).map(y=>y.file);
+ const items=folderSongs(folder).map(x=>({file:x.file,key:folder.id+'|'+x.path+'|'+x.file.size,imageFiles:images}));
+ addFiles(items);
+}
+function renderFolderBrowser(){
+ const browser=$('folderBrowser'), list=$('folderList'), songs=$('folderSongs');
+ browser.classList.add('show');
+ if(currentFolderId===null){
+  $('folderTitle').textContent='📁 Mis carpetas';
+  $('folderBack').style.display='none';
+  songs.style.display='none'; list.style.display='block';
+  if(!importedFolders.length){list.innerHTML='<div class="folderEmpty">No hay carpetas todavía. Pulsa “Añadir carpeta” para agregar una.</div>';return}
+  list.innerHTML='';
+  importedFolders.forEach(folder=>{
+   const row=document.createElement('div');row.className='folderItem';
+   row.innerHTML=`<div style="font-size:28px">📁</div><div class="folderInfo"><div class="folderName">${esc(folder.name)}</div><div class="folderMeta">${folder.files.length} archivos · ${folderSongs(folder).length} temas musicales</div></div><div class="folderActions"><button class="ghost viewFolder">Ver temas</button><button class="primary selectFolder">Seleccionar carpeta</button></div>`;
+   row.querySelector('.viewFolder').onclick=()=>{currentFolderId=folder.id;renderFolderBrowser()};
+   row.querySelector('.selectFolder').onclick=()=>selectWholeFolder(folder);
+   list.appendChild(row);
+  });
+ }else{
+  const folder=importedFolders.find(x=>x.id===currentFolderId);
+  if(!folder){currentFolderId=null;renderFolderBrowser();return}
+  $('folderTitle').textContent='📁 '+folder.name;
+  $('folderBack').style.display='inline-block';
+  list.style.display='none';songs.style.display='block';songs.innerHTML='';
+  const top=document.createElement('div');top.className='folderItem';top.innerHTML=`<div class="folderInfo"><div class="folderName">${folderSongs(folder).length} temas musicales</div><div class="folderMeta">Puedes marcar canciones individualmente o seleccionar toda la carpeta.</div></div><button class="primary">☑ Seleccionar toda la carpeta</button>`;
+  top.querySelector('button').onclick=()=>selectWholeFolder(folder);songs.appendChild(top);
+  folderSongs(folder).forEach(x=>{
+   const row=document.createElement('div');row.className='folderSong';
+   const key=folder.id+'|'+x.path+'|'+x.file.size;
+   const checked=selectedSongs.some(s=>s.key===key);
+   row.innerHTML=`<input type="checkbox" ${checked?'checked':''}><div class="folderSongInfo"><div class="folderSongTitle">${esc(x.file.name)}</div><div class="folderSongMeta">${size(x.file.size)}</div></div><button class="ghost">▶</button>`;
+   row.querySelector('input').onchange=e=>{
+    let live=library.find(s=>s.key===key);
+    if(!live){const m=metaFromName(x.file.name);live={file:x.file,name:x.file.name,size:x.file.size,title:m.title,artist:m.artist,album:m.album,key,selected:false,imageFiles:[]};library.push(live);enrichSong(live)}
+    live.selected=e.target.checked;
+    if(live.selected&&!selectedSongs.some(s=>s.key===live.key))selectedSongs.push(live);
+    if(!live.selected)selectedSongs=selectedSongs.filter(s=>s.key!==live.key);
+    renderSelected();
+   };
+   row.querySelector('button').onclick=()=>{let live=library.find(s=>s.key===key);if(!live){const m=metaFromName(x.file.name);live={file:x.file,name:x.file.name,size:x.file.size,title:m.title,artist:m.artist,album:m.album,key,selected:false,imageFiles:[]};library.push(live);enrichSong(live)}play(live)};
+   songs.appendChild(row);
+  });
+ }
+}
+function selectWholeFolder(folder){
+ addFolderToLibrary(folder);
+ folderSongs(folder).forEach(x=>{
+  const key=folder.id+'|'+x.path+'|'+x.file.size;const s=library.find(v=>v.key===key);
+  if(s){s.selected=true;if(!selectedSongs.some(v=>v.key===key))selectedSongs.push(s)}
+ });
+ render();
+ stats.textContent=`Carpeta seleccionada: ${folder.name} · ${folderSongs(folder).length} temas añadidos a “Temas seleccionados”.`;
+}
+async function addBrowserFolder(){
+ if(!window.showDirectoryPicker){alert('Para explorar carpetas completas necesitas Chrome o Edge reciente.');return}
+ try{
+  const dir=await window.showDirectoryPicker({mode:'read'});
+  const data=await scanDirectory(dir);
+  if(!data.musicCount){alert('La carpeta no contiene archivos de música compatibles.');return}
+  const id=Date.now().toString(36)+'_'+Math.random().toString(36).slice(2);
+  importedFolders.push({id,name:dir.name,handle:dir,files:data.files,folderMap:data.folderMap});
+  currentFolderId=null;
+  renderFolderBrowser();
+  stats.textContent=`Carpeta añadida: ${dir.name} · ${data.musicCount} temas. Puedes añadir más carpetas.`;
+ }catch(e){if(e.name!=='AbortError')alert('No se pudo abrir la carpeta. Revisa los permisos del navegador.')}
+}
+$('copyFolder').onclick=()=>{currentFolderId=null;renderFolderBrowser();addBrowserFolder()};
+$('addMoreFolders').onclick=addBrowserFolder;
+$('folderBack').onclick=()=>{currentFolderId=null;renderFolderBrowser()};
 
 $('openFolder').onclick=async()=>{
  const token=++loadToken;
@@ -249,5 +519,175 @@ $('exportSelected').onclick=async()=>{
 };
 render();
 </script>
+
+<div id="backgroundControls" aria-label="Controles de fondo">
+  <input id="backgroundFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+  <button id="changeBackgroundBtn" type="button">🖼️ Cambiar fondo</button>
+  <button id="removeBackgroundBtn" type="button">✕ Quitar fondo</button>
+</div>
+
+<script id="custom-background-script">
+(function () {
+  const fileInput = document.getElementById('backgroundFileInput');
+  const changeBtn = document.getElementById('changeBackgroundBtn');
+  const removeBtn = document.getElementById('removeBackgroundBtn');
+  const STORAGE_KEY = 'miMusicaBackgroundImage';
+
+  function applyBackground(dataUrl) {
+    if (dataUrl) {
+      document.documentElement.style.setProperty(
+        '--app-bg-image',
+        'url("' + dataUrl.replace(/"/g, '\\"') + '")'
+      );
+    } else {
+      document.documentElement.style.setProperty('--app-bg-image', 'none');
+    }
+  }
+
+  // Recupera el fondo elegido mientras el navegador pueda conservarlo.
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) applyBackground(saved);
+  } catch (e) {}
+
+  changeBtn.addEventListener('click', function () {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function () {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      alert('Selecciona una imagen válida.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (event) {
+      const dataUrl = event.target.result;
+      applyBackground(dataUrl);
+
+      try {
+        localStorage.setItem(STORAGE_KEY, dataUrl);
+      } catch (e) {
+        // Si la imagen es demasiado grande para localStorage,
+        // se mantiene aplicada durante esta sesión.
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removeBtn.addEventListener('click', function () {
+    applyBackground(null);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+    fileInput.value = '';
+  });
+})();
+</script>
+
+
+<script id="library-search-player-top-script">
+(function () {
+  const SEARCH_ID = 'librarySearchBox';
+  const input = document.getElementById('librarySearchInput');
+
+  // Candidate selectors used by common versions of the project.
+  const selectors = [
+    '[data-song]',
+    '[data-track]',
+    '.song',
+    '.song-item',
+    '.track',
+    '.track-item',
+    '.music-item',
+    '.music-row',
+    '.playlist-item',
+    '.library-item',
+    '.cancion',
+    '.tema',
+    '.tema-item',
+    'li'
+  ];
+
+  function getCandidates() {
+    const set = new Set();
+    selectors.forEach(sel => {
+      document.querySelectorAll(sel).forEach(el => {
+        if (!el.closest('#' + SEARCH_ID) && !el.closest('#backgroundControls')) {
+          set.add(el);
+        }
+      });
+    });
+
+    // Prefer elements that look like individual music entries and have useful text.
+    return [...set].filter(el => {
+      const text = (el.textContent || '').trim();
+      if (!text) return false;
+      if (el.children.length > 30) return false;
+      return true;
+    });
+  }
+
+  function filterLibrary() {
+    const term = input.value.trim().toLowerCase();
+    const candidates = getCandidates();
+
+    if (!term) {
+      candidates.forEach(el => el.classList.remove('library-search-hidden'));
+      updateInfo('', candidates.length, candidates.length);
+      return;
+    }
+
+    let visible = 0;
+    candidates.forEach(el => {
+      const text = (el.textContent || '').toLowerCase();
+      const match = text.includes(term);
+      el.classList.toggle('library-search-hidden', !match);
+      if (match) visible++;
+    });
+
+    updateInfo(term, visible, candidates.length);
+  }
+
+  function updateInfo(term, visible, total) {
+    const info = document.getElementById('librarySearchInfo');
+    if (!info) return;
+    if (!term) {
+      info.textContent = '';
+    } else {
+      info.textContent = visible + ' resultado(s) para "' + term + '"';
+    }
+  }
+
+  input.addEventListener('input', filterLibrary);
+
+  document.getElementById('librarySearchClear').addEventListener('click', function () {
+    input.value = '';
+    filterLibrary();
+    input.focus();
+  });
+
+  // Reapply filtering when folders/canciones are dynamically added.
+  const observer = new MutationObserver(function () {
+    if (input.value.trim()) filterLibrary();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  // Keyboard shortcut: Ctrl+K / Cmd+K focuses the library search.
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
+  filterLibrary();
+})();
+</script>
+
 </body>
 </html>
